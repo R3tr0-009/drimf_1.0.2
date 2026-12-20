@@ -1,0 +1,54 @@
+name: Build DrimfBrowser EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install PyQt6 PyQt6-WebEngine pyinstaller pillow psutil
+
+      - name: Generate icons and wallpapers
+        shell: pwsh
+        run: |
+          if (Test-Path "make_icon.py") { python make_icon.py }
+          if (Test-Path "make_wallpapers.py") { python make_wallpapers.py }
+
+      - name: Build EXE with PyInstaller
+        shell: pwsh
+        run: |
+          $args = @("--noconsole", "--onefile", "--name", "DrimfBrowser")
+          if (Test-Path "icon.ico") {
+            $args += @("--icon=icon.ico", "--add-data", "icon.ico;.")
+          }
+          if (Test-Path "icons") {
+            $args += @("--add-data", "icons;icons")
+          }
+          if (Test-Path "wallpapers") {
+            $args += @("--add-data", "wallpapers;wallpapers")
+          }
+          $args += "drimf_browser.py"
+          pyinstaller @args
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DrimfBrowser-Windows
+          path: dist/DrimfBrowser.exe
+          retention-days: 14
+          if-no-files-found: error
